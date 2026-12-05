@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#101218">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon-v2.svg">
+  <title>DraftNovels — проверка GitHub Pages</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#101218;color:#eef0f6}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(ellipse at top,#252342,#101218 65%)}
+    main{width:min(760px,100%);margin:0 auto}.card{background:#181c25;border:1px solid #34394a;border-radius:18px;padding:22px;box-shadow:0 18px 50px #0005}
+    h1{font-size:clamp(24px,5vw,36px);margin:0 0 8px}p{color:#b8bfd0;line-height:1.55}.notice{padding:12px 14px;border:1px solid #5b548d;background:#292542;border-radius:12px;font-size:14px}
+    button{border:0;border-radius:10px;padding:12px 18px;background:#8175f5;color:#111126;font-weight:700;font-size:15px;cursor:pointer;margin:8px 0}
+    button:disabled{opacity:.6;cursor:wait}.status{margin:14px 0;padding:13px;border-radius:10px;background:#11151e;overflow-wrap:anywhere;white-space:pre-wrap}
+    img{display:block;width:100%;height:auto;border-radius:12px;margin-top:16px;background:#222;min-height:80px;object-fit:contain}
+    .small{font-size:13px;color:#929bad}.ok{color:#8ce0ae}.bad{color:#ff9b9b}a{color:#b8b0ff}
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <h1>DraftNovels — тест GitHub Pages</h1>
+    <p>Проверяем, может ли GitHub Pages стабильно передавать статическое изображение размером около 305 КБ.</p>
+    <div class="notice"><strong>Тестовая страница.</strong> Не является основным сайтом DraftNovels, не подключается к аккаунтам, API или базам данных и не собирает пользовательские данные.</div>
+    <button id="run">Проверить загрузку 305 КБ</button>
+    <div id="status" class="status" role="status" aria-live="polite">Нажмите кнопку, чтобы начать проверку.</div>
+    <img id="preview" alt="Изображение DraftNovels появится после полной загрузки" hidden>
+    <p class="small">Прямая ссылка на файл: <a href="./assets/hero-day.webp" target="_blank" rel="noopener">hero-day.webp</a></p>
+    <p class="small">Для корректного сравнения откройте эту страницу на телефоне через мобильный интернет без VPN и через Wi-Fi без VPN.</p>
+  </section>
+</main>
+<script>
+const button=document.getElementById('run');
+const statusBox=document.getElementById('status');
+const preview=document.getElementById('preview');
+let objectUrl='';
+async function test(){
+  button.disabled=true;preview.hidden=true;
+  if(objectUrl)URL.revokeObjectURL(objectUrl);
+  statusBox.className='status';statusBox.textContent='Загружаем файл… Если передача остановится, дождитесь тайм-аута.';
+  const controller=new AbortController();
+  const started=performance.now();
+  const timer=setTimeout(()=>controller.abort(),45000);
+  let received=0;
+  try{
+    const response=await fetch('./assets/hero-day.webp?probe='+Date.now(),{cache:'no-store',signal:controller.signal});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    const reader=response.body.getReader();const chunks=[];
+    while(true){
+      const part=await reader.read();
+      if(part.done)break;
+      chunks.push(part.value);received+=part.value.byteLength;
+      statusBox.textContent='Получено: '+received.toLocaleString('ru-RU')+' байт\nОжидаемый размер: 305 048 байт';
+    }
+    const blob=new Blob(chunks,{type:'image/webp'});
+    objectUrl=URL.createObjectURL(blob);preview.src=objectUrl;preview.hidden=false;
+    const seconds=((performance.now()-started)/1000).toFixed(2);
+    statusBox.className='status ok';
+    statusBox.textContent='УСПЕХ: файл загружен полностью.\nПолучено: '+received.toLocaleString('ru-RU')+' байт\nВремя: '+seconds+' сек.';
+  }catch(error){
+    const seconds=((performance.now()-started)/1000).toFixed(2);
+    statusBox.className='status bad';
+    statusBox.textContent='Загрузка не завершилась.\nПолучено до ошибки: '+received.toLocaleString('ru-RU')+' байт\nВремя: '+seconds+' сек.\nОшибка: '+(error.name==='AbortError'?'тайм-аут 45 секунд':error.message||String(error));
+  }finally{clearTimeout(timer);button.disabled=false;}
+}
+button.addEventListener('click',test);
+</script>
+</body>
+</html>
